@@ -942,6 +942,10 @@ def cmd_switch(args):
                 set_task(t, flag, getattr(args, flag))
                 picked = True
         if picked:
+            if getattr(args, "argv", None):
+                raise Fail("--model and --effort can't go with --argv: an argv names its own model. Use --agent instead.")
+            if args.agent:
+                set_task(t, "agent", args.agent)  # the model is the new agent's: keep the agent with it
             t["pick_at"] = now()
         labels = (old or {}).get("labels") or {}
         # A given --space wins: the task moves there (#837); else the old agent's own space.

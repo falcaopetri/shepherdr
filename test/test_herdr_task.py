@@ -4573,6 +4573,15 @@ class TaskFlow(unittest.TestCase):
         launched = self.switch_launches()
         self.assertEqual(self.flag_value(launched[-1], "--model"), "haiku")
 
+    def test_switch_model_without_an_agent_starts_on_it(self):
+        """The previous agent's argv is kept unless the task changed since (pick_at): a model given alone must reach it."""
+        launched = self.switch_launches(agent=None, model="haiku")
+        self.assertEqual(self.flag_value(launched[-1], "--model"), "haiku")
+
+    def test_switch_model_with_an_argv_is_refused(self):
+        with self.assertRaisesRegex(self.commands.Fail, "can't go with --argv"):
+            self.switch_launches(argv='["claude"]', model="haiku")
+
     def test_switch_model_empty_goes_back_to_settings(self):
         self.task["model"] = "haiku"
         launched = self.switch_launches(model="")
