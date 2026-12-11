@@ -136,6 +136,7 @@ def reviewer_pass(report, read=screen_text):
             from .news import send_or_hold
             send_or_hold(parent, message(k, why, words, ended))
         seen["told"] = why
+        mark_notice_told(row["address"], why)
         report.setdefault("reviewers", []).append({"reviewer": k.get("name") or row["address"], "why": why,
                                                    "task": (k.get("labels") or {}).get("shepherdr.task"), "ended": ended})
     if keep != state:
@@ -165,6 +166,13 @@ def _save_notices(d):
     os.replace(tmp, NOTICES)
 
 
+def mark_notice_told(addr, why):
+    """reviewer_pass's message is this reviewer's notice too: reviewer_notice_pass does not repeat it."""
+    d = _notices()
+    d[addr] = dict(d.get(addr) or {}, told=why)
+    _save_notices(d)
+
+
 def notice_words(name, why):
     """What the worker hears about its reviewer: its findings are its last message, or there are none."""
     if why == "done":
@@ -179,7 +187,9 @@ def reviewer_notice_pass(report):
     done after its first turn, or that ended after it was seen live, tells its worker once. A notice hc refuses is
     tried again on the next tick; one whose reviewer is gone with it is dropped."""
     from .news import send_or_hold
-    d = hc_json("ls", "--all", "--label", "shepherdr.role=reviewer") or {}
+    d = hc_json("ls", "--all", "--label", "shepherdr.role=reviewer")
+    if d is None:
+        return  # hc failed: nothing is known about the reviewers, so nothing is sent or forgotten
     rows = {r.get("address"): r for r in d.get("terminals") or []
             if "/" not in str(r.get("address")) and r.get("parent")}
     state, keep = _notices(), {}
