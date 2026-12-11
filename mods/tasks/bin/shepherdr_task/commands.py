@@ -1705,6 +1705,14 @@ def cmd_switch(args):
         when_idle = getattr(args, "when_idle", False)
         if when_idle and ((old or {}).get("status") or {}).get("state") in ("working", "blocked"):
             raise Fail("Wait for this turn to finish, then update.")
+        # --model / --effort, as add's: the agent this switch starts runs on them, and so does every later start.
+        picked = False
+        for flag in ("model", "effort"):
+            if getattr(args, flag, None) is not None:
+                set_task(t, flag, getattr(args, flag))
+                picked = True
+        if picked:
+            t["pick_at"] = now()
         labels = (old or {}).get("labels") or {}
         # A given --space wins: the task moves there (#837); else the old agent's own space.
         space = ((bare(args.space) if args.space else None) or labels.get("shepherdr.task.space") or labels.get("shepherdr.space")

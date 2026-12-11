@@ -534,6 +534,8 @@ def main():
     c.add_argument("--parent")
     c = cmd("switch", cmd_switch, "replace the task's agent (no --agent: restart it)")
     agent_opts(c)
+    c.add_argument("--model", help="its agent's model, kept for this switch and after (as add --model; default: the task's own, else Settings')")
+    c.add_argument("--effort", help="its agent's effort, kept for this switch and after (as add --effort; default: the task's own, else Settings')")
     c.add_argument("--space")
     c.add_argument("--parent")
     c.add_argument("--keep", action="store_true", help="add the agent beside the old one")
