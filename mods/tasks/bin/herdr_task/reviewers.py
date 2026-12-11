@@ -42,7 +42,9 @@ def reviewer_notice_pass(report):
     after its first turn, or that ended after it was seen live, tells its worker once. A notice hc refuses is tried
     again on the next tick; one whose reviewer is gone with it is dropped."""
     from .news import send_or_hold
-    d = hc_json("ls", "--all", "--label", "herdr.role=reviewer") or {}
+    d = hc_json("ls", "--all", "--label", "herdr.role=reviewer")
+    if d is None:
+        return  # hc failed: nothing is known about the reviewers, so nothing is sent or forgotten
     rows = {r.get("address"): r for r in d.get("terminals") or []
             if "/" not in str(r.get("address")) and r.get("parent")}
     state, keep = _notices(), {}

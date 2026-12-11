@@ -4941,11 +4941,13 @@ class ReviewerNoticeToWorker(unittest.TestCase):
         self.rv = reviewers
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.terminals, self.sent, self.refuse = {}, [], False
+        self.terminals, self.sent, self.refuse, self.ls_fails = {}, [], False, False
 
         def hc_json(*args):
             if args[0] == "ls":
                 self.assertEqual(args[1:], ("--all", "--label", "herdr.role=reviewer"))
+                if self.ls_fails:
+                    return None
                 return {"terminals": [dict(t) for t in self.terminals.values()]}
             return dict(self.terminals[args[1]]) if args[1] in self.terminals else None
 
@@ -5025,3 +5027,15 @@ class ReviewerNoticeToWorker(unittest.TestCase):
         self.reviewer("t6", status="done", parent=None)
         self.assertEqual(self.tick(), [])
         self.assertEqual(self.sent, [])
+
+    def test_a_failed_listing_sends_nothing_and_forgets_nothing(self):
+        self.reviewer("t5")
+        self.tick()
+        before = dict(self.rv._notices())
+        self.ls_fails = True
+        self.assertEqual(self.tick(), [])
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.rv._notices(), before)
+        self.ls_fails = False
+        self.terminals["t5"].update(state="exit", status="exit")
+        self.assertEqual([x["why"] for x in self.tick()], ["ended"])
