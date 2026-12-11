@@ -6764,10 +6764,10 @@ class TaskFlow(unittest.TestCase):
         self.assertEqual([e[0] for e in events], ["launch", "run"])
         self.assertEqual(events[1], ("run", ["hc", "kill", "t1"]))
 
-    def switch_launches(self, **kw):
+    def switch_launches(self, prev_agent="claude", **kw):
         """cmd_switch of the working agent t1 (on session S1) to a claude: the argv of each agent it launches."""
         self.live = [{"address": "t1", "status": {"state": "working"}, "labels": {"shepherdr.task.space": "sp-a"}}]
-        self.task["agents"] = [{"address": "t1", "agent": "claude", "argv": ["claude"], "at": 1, "session": "S1"}]
+        self.task["agents"] = [{"address": "t1", "agent": prev_agent, "argv": [prev_agent], "at": 1, "session": "S1"}]
         launched = []
         self.patch(self.commands, "agent_running", lambda k: True)
         self.patch(self.commands, "refresh_sessions", lambda *a: None)
@@ -6807,6 +6807,11 @@ class TaskFlow(unittest.TestCase):
         """The previous agent's argv is kept unless the task changed since (pick_at): a model given alone must reach it."""
         launched = self.switch_launches(agent=None, model="haiku")
         self.assertEqual(self.flag_value(launched[-1], "--model"), "haiku")
+
+    def test_switch_model_alone_stays_on_the_previous_agent(self):
+        launched = self.switch_launches(prev_agent="codex", agent=None, model="haiku")
+        self.assertEqual(launched[-1][0], "codex")
+        self.assertEqual(self.task.get("agent"), "codex")
 
     def test_switch_model_with_an_argv_is_refused(self):
         with self.assertRaisesRegex(self.commands.Fail, "can't go with --argv"):
