@@ -6780,8 +6780,10 @@ class TaskFlow(unittest.TestCase):
             launched.append(argv)
             return {"address": "t2", "agent": "claude", "argv": argv}
         self.patch(self.commands, "launch", launch)
-        self.commands.cmd_switch(self.args(**{"space": None, "agent": "claude", "argv": None, "parent": None, "keep": False,
-                                              "when_idle": False, "note": None, **kw}))
+        env = {k: v for k, v in os.environ.items() if k != "HC_TERMINAL_ID"}
+        with self.mock.patch.dict(os.environ, env, clear=True):
+            self.commands.cmd_switch(self.args(**{"space": None, "agent": "claude", "argv": None, "parent": None, "keep": False,
+                                                  "when_idle": False, "note": None, **kw}))
         return launched
 
     @staticmethod
@@ -6800,6 +6802,15 @@ class TaskFlow(unittest.TestCase):
         self.task["model"] = "haiku"
         launched = self.switch_launches()
         self.assertEqual(self.flag_value(launched[-1], "--model"), "haiku")
+
+    def test_switch_model_without_an_agent_starts_on_it(self):
+        """The previous agent's argv is kept unless the task changed since (pick_at): a model given alone must reach it."""
+        launched = self.switch_launches(agent=None, model="haiku")
+        self.assertEqual(self.flag_value(launched[-1], "--model"), "haiku")
+
+    def test_switch_model_with_an_argv_is_refused(self):
+        with self.assertRaisesRegex(self.commands.Fail, "can't go with --argv"):
+            self.switch_launches(argv='["claude"]', model="haiku")
 
     def test_switch_model_empty_goes_back_to_settings(self):
         self.task["model"] = "haiku"
