@@ -21,7 +21,7 @@ def _notices():
 
 
 def _save_notices(d):
-    os.makedirs(STORE, exist_ok=True)
+    os.makedirs(os.path.dirname(NOTICES), exist_ok=True)
     tmp = NOTICES + ".tmp"
     with open(tmp, "w") as f:
         json.dump(d, f)
