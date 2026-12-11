@@ -11760,6 +11760,106 @@ class ReviewerThatNeverAnswers(unittest.TestCase):
         self.assertIn(templates.WORKER_MD_BEFORE_NOROUND, templates.OLD_WORKERS)
 
 
+class ReviewerNoticeToWorker(unittest.TestCase):
+    """Ticket 34: a worker sat idle while its reviewer had finished (herdr-core's own note about it was lost). Each tick a
+    reviewer that is done after its first turn, or that ended after it was seen live, tells its worker once. A fake hc:
+    nothing real runs."""
+
+    def setUp(self):
+        import shutil
+        from unittest import mock
+        sys.path.insert(0, BIN)
+        import shepherdr_task.reviewers as reviewers
+        import shepherdr_task.news as news
+        self.rv = reviewers
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.terminals, self.sent, self.refuse = {}, [], False
+
+        def hc_json(*args):
+            if args[0] == "ls":
+                self.assertEqual(args[1:], ("--all", "--label", "shepherdr.role=reviewer"))
+                return {"terminals": [dict(t) for t in self.terminals.values()]}
+            return dict(self.terminals[args[1]]) if args[1] in self.terminals else None
+
+        def send(address, text, how="send"):
+            self.sent.append((address, text))
+            return None if self.refuse else "sent"
+        for target, name, value in ((reviewers, "NOTICES", os.path.join(self.tmp, ".reviewer-notices.json")),
+                                    (reviewers, "STORE", self.tmp), (reviewers, "hc_json", hc_json), (news, "send_or_hold", send)):
+            p = mock.patch.object(target, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def reviewer(self, address, **k):
+        self.terminals[address] = dict({"address": address, "name": f"shop-{address}-review", "parent": "t1", "state": "live",
+                                        "turn": 1, "status": "working",
+                                        "labels": {"shepherdr.role": "reviewer", "shepherdr.task": "dev-shop#1"}}, **k)
+
+    def tick(self):
+        report = {}
+        self.rv.reviewer_notice_pass(report)
+        return report.get("reviewer_notices", [])
+
+    def test_a_done_reviewer_tells_its_worker_once(self):
+        self.reviewer("t5")
+        self.assertEqual(self.tick(), [])
+        self.terminals["t5"]["status"] = "done"
+        self.assertEqual(self.tick(), [{"reviewer": "shop-t5-review", "why": "done", "task": "dev-shop#1"}])
+        (to, msg), = self.sent
+        self.assertEqual(to, "t1")
+        self.assertIn("shop-t5-review finished", msg)
+        self.assertIn("hc read shop-t5-review --lines 400", msg)
+        self.assertIn("hc kill shop-t5-review", msg)
+        self.assertEqual(self.tick(), [])
+        self.assertEqual(len(self.sent), 1)
+
+    def test_a_reviewer_not_yet_on_its_first_turn_is_not_told(self):
+        self.reviewer("t5", turn=0, status="done")
+        self.assertEqual(self.tick(), [])
+        self.assertEqual(self.sent, [])
+
+    def test_a_reviewer_that_ends_after_it_was_live_tells_its_worker_once(self):
+        self.reviewer("t5")
+        self.tick()
+        self.terminals["t5"].update(state="exit", status="exit")
+        self.assertEqual(self.tick(), [{"reviewer": "shop-t5-review", "why": "ended", "task": "dev-shop#1"}])
+        (to, msg), = self.sent
+        self.assertIn("ended without its findings", msg)
+        self.assertIn("Don't record it with reviewed", msg)
+        self.assertEqual(self.tick(), [])
+        self.assertEqual(len(self.sent), 1)
+
+    def test_an_old_exited_reviewer_never_seen_live_is_not_told(self):
+        self.reviewer("t5", state="exit", status="exit")
+        self.assertEqual(self.tick(), [])
+        self.assertEqual(self.sent, [])
+
+    def test_a_notice_hc_refuses_is_tried_again(self):
+        self.reviewer("t5", status="done")
+        self.refuse = True
+        self.assertEqual(self.tick(), [])
+        self.assertEqual(len(self.sent), 1)
+        self.refuse = False
+        self.assertEqual([x["why"] for x in self.tick()], ["done"])
+        self.assertEqual(len(self.sent), 2)
+        self.assertEqual(self.tick(), [])
+        self.assertEqual(len(self.sent), 2)
+
+    def test_a_reviewer_gone_after_its_notice_is_forgotten(self):
+        self.reviewer("t5", status="done")
+        self.tick()
+        del self.terminals["t5"]
+        self.assertEqual(self.tick(), [])
+        self.assertEqual(self.rv._notices(), {})
+
+    def test_remote_and_parentless_reviewers_are_left_alone(self):
+        self.reviewer("vm/t5", status="done")
+        self.reviewer("t6", status="done", parent=None)
+        self.assertEqual(self.tick(), [])
+        self.assertEqual(self.sent, [])
+
+
 if __name__ == "__main__":
     unittest.main()
 

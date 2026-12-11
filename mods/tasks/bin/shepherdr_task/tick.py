@@ -874,6 +874,12 @@ def cmd_tick(args):
     except Exception as e:  # never stops the queue
         report["reviewers_error"] = str(e)
     try:
+        # ticket 34: a reviewer that is done (its findings are its last message) or ended: its worker hears it once
+        from .reviewers import reviewer_notice_pass
+        reviewer_notice_pass(report)
+    except Exception as e:  # never stops the queue
+        report["reviewer_notices_error"] = str(e)
+    try:
         archive_pass(report, args.folder)
     except Exception as e:  # never stops the queue
         report["archive_error"] = str(e)
