@@ -8,6 +8,8 @@ import { FIND, LOG, Conversation, records, resultText } from "./chat-log.js";
 import { BgJobs } from "./bg-jobs.js";
 
 export const PAGE = 200;
+// The newest page, read first (HD-28): small, so the chat draws at once; older pages are read on demand (earlier()).
+export const FIRST_PAGE = 50;
 export const KEEP = 2000;
 export const KINDS = { "claude-code": "claude", claude: "claude", codex: "codex" };
 
@@ -108,7 +110,7 @@ export class ChatReader {
     if (!this.path) return false;
     const path = this.path;
     if (this.start === null) {
-      const r = await this.log(["page", path, "999999999999999", String(PAGE)]);
+      const r = await this.log(["page", path, "999999999999999", String(FIRST_PAGE)]);
       if (path !== this.path) return false;
       if (String(r.stdout).startsWith("missing")) { this.path = null; this.state = "missing"; return true; }
       const { head, records: recs } = records(r.stdout);

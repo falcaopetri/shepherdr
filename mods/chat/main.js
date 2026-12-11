@@ -70,6 +70,9 @@ import { note } from "./usage.js";
 
 // Messages a page of history holds: the newest page first, earlier ones as the person scrolls up.
 const PAGE = 200;
+// The newest page, read first: small, so the chat draws at once. 50 messages read in ~0.4 s on a 13 MB log, 200 in ~2 s
+// (HD-28). Older ones come a page at a time as the person scrolls to the top (loadEarlier).
+const FIRST_PAGE = 50;
 // At most this many log records (and opened tool outputs) kept in memory per chat: past it, the
 // oldest go (scrolling to the top reads them again).
 const KEEP = 2000;
@@ -1234,7 +1237,7 @@ export default class Chat extends View {
     if (!this.path) return;
     const path = this.path;
     if (this.start === null) {
-      const r = await this.log(["page", path, "999999999999999", String(PAGE)]);
+      const r = await this.log(["page", path, "999999999999999", String(FIRST_PAGE)]);
       if (path !== this.path) return;
       if (r.stdout.startsWith("missing")) { this.path = null; return; }
       const { head, records: recs } = records(r.stdout);
