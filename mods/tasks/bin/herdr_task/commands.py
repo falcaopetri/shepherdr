@@ -12,7 +12,7 @@ import time
 
 from .base import Fail, git, guard, now, run, STORE, stop_note, VERSION
 from .settings import (
-    agent_argv, agent_key, bare, merge_policy, review_limits, set_opts, settings_block, settings_for, space_base,
+    agent_argv, agent_key, bare, merge_policy, review_limits, set_opts, set_task, settings_block, settings_for, space_base,
     task_settings, worker_argv, worktrees_on,
 )
 from .agents import (
@@ -935,6 +935,14 @@ def cmd_switch(args):
         live = [k for k in map(detail, live_agents(s.key(t))) if agent_running(k)]
         refresh_sessions(s, t, live)
         old = live[-1] if live else None
+        # --model / --effort, as add's: the agent this switch starts runs on them, and so does every later start.
+        picked = False
+        for flag in ("model", "effort"):
+            if getattr(args, flag, None) is not None:
+                set_task(t, flag, getattr(args, flag))
+                picked = True
+        if picked:
+            t["pick_at"] = now()
         labels = (old or {}).get("labels") or {}
         # A given --space wins: the task moves there (#837); else the old agent's own space.
         space = ((bare(args.space) if args.space else None) or labels.get("herdr.task.space") or labels.get("herdr.space")

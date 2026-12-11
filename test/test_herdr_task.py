@@ -4537,6 +4537,48 @@ class TaskFlow(unittest.TestCase):
         self.commands.cmd_switch(self.args(space=None, agent="claude", argv=None, parent=None, keep=False))
         self.assertEqual(got, ["sp-a"])  # none given: the old agent's own space
 
+    def switch_launches(self, **kw):
+        """cmd_switch of the working agent t1 (on session S1) to a claude: the argv of each agent it launches."""
+        self.live = [{"address": "t1", "status": {"state": "working"}, "labels": {"herdr.task.space": "sp-a"}}]
+        self.task["agents"] = [{"address": "t1", "agent": "claude", "argv": ["claude"], "at": 1, "session": "S1"}]
+        launched = []
+        self.patch(self.commands, "agent_running", lambda k: True)
+        self.patch(self.commands, "refresh_sessions", lambda *a: None)
+        self.patch(self.commands, "unarchive", lambda *a: None)
+        self.patch(self.commands, "parent_for", lambda parent, space: parent)
+        self.patch(self.commands, "run", lambda *a, **k: None)
+
+        def launch(s, t, argv, space, message=None, parent=None, resume=None, role=None):
+            launched.append(argv)
+            return {"address": "t2", "agent": "claude", "argv": argv}
+        self.patch(self.commands, "launch", launch)
+        self.commands.cmd_switch(self.args(**{"space": None, "agent": "claude", "argv": None, "parent": None, "keep": False,
+                                              **kw}))
+        return launched
+
+    @staticmethod
+    def flag_value(argv, flag):
+        return argv[argv.index(flag) + 1] if flag in argv else None
+
+    def test_switch_runs_the_new_agent_on_the_given_model_and_effort(self):
+        """switch --model/--effort, as add's: the agent it starts runs on them (not Settings' default), and the
+        task keeps them for its later starts."""
+        launched = self.switch_launches(model="haiku", effort="low")
+        self.assertEqual(self.flag_value(launched[-1], "--model"), "haiku")
+        self.assertEqual(self.flag_value(launched[-1], "--effort"), "low")
+        self.assertEqual((self.task["model"], self.task["effort"]), ("haiku", "low"))
+
+    def test_switch_without_a_model_keeps_the_tasks_model(self):
+        self.task["model"] = "haiku"
+        launched = self.switch_launches()
+        self.assertEqual(self.flag_value(launched[-1], "--model"), "haiku")
+
+    def test_switch_model_empty_goes_back_to_settings(self):
+        self.task["model"] = "haiku"
+        launched = self.switch_launches(model="")
+        self.assertNotIn("haiku", launched[-1])
+        self.assertNotIn("model", self.task)
+
     def settings(self, d):
         import herdr_task.settings as settings
         f = os.path.join(self.root, "shepherdr.json")
