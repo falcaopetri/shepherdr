@@ -70,7 +70,7 @@ import { note } from "./usage.js";
 
 // Messages a page of history holds: the newest page first, earlier ones as the person scrolls up.
 const PAGE = 200;
-// The newest page, read first: small, so the chat draws at once. 50 messages read in ~0.4 s on a 13 MB log, 200 in ~2 s
+// The newest page, read first: small, so the chat draws at once. On a 14.7 MB log, 200 messages take ~1.3 s to read, 50 ~0.1 s
 // (HD-28). Older ones come a page at a time as the person scrolls to the top (loadEarlier).
 const FIRST_PAGE = 50;
 // At most this many log records (and opened tool outputs) kept in memory per chat: past it, the
